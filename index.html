@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AI Status Creator (No API)</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;800&family=Playfair+Display:wght@700;800&family=Great+Vibes&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0c0c0f;--panel:#131318;--accent:#29cc7a;}
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#000,#12121a);color:#e9e9ef;font-family:Poppins,system-ui;min-height:100vh;display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px}
+  .left{background:var(--panel);border:1px solid #222;border-radius:16px;padding:16px;overflow:auto}
+  h1{margin:0 0 6px;font-size:18px;font-weight:800}
+  .muted{color:#9a9aaa;font-size:12px;margin-bottom:12px}
+  label{font-size:12px;color:#bdbdcb;margin:8px 0;display:block}
+  textarea,input,select{width:100%;background:#191a20;border:1px solid #2a2d36;border-radius:10px;color:#f0f0f5;padding:10px}
+  .row{margin:10px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn{background:#1e2029;border:1px solid #2c2f3a;padding:10px 12px;border-radius:10px;color:#fff;font-weight:700;cursor:pointer}
+  .btn.green{background:linear-gradient(135deg,#27d07a,#149457);border:none}
+  .btn.gold{background:linear-gradient(135deg,#e6c584,#b99248);border:none;color:#221}
+  .preview{border:1px solid #222;border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:center;height:calc(100vh - 32px);background:radial-gradient(800px 500px at center,rgba(255,255,255,.03),transparent 60%)}
+  canvas{width:min(92%,720px);height:auto;aspect-ratio:9/16;border-radius:20px;border:1px solid #2a2a2a;background:#000}
+  .small{font-size:11px;color:#9a9aaa}
+</style>
+</head>
+<body>
+  <aside class="left">
+    <h1>AI Status Creator</h1>
+    <div class="muted">Type a vibe like: “birthday gold & black”, “diamond anniversary”, “naija green pride”, “neon party”, “sunset chill”, “romantic rose”</div>
+    <div class="row">
+      <label>Status text</label>
+      <textarea id="text" rows="3" placeholder="Type your status… e.g. Grace, growth, gratitude ✨"></textarea>
+    </div>
+    <div class="row">
+      <label>Prompt (style + vibe + emojis)</label>
+      <input id="prompt" placeholder="e.g. diamond anniversary, classy silver sparkles 💎✨" />
+    </div>
+
+    <div class="row grid">
+      <button class="btn green" id="generate">🎨 Generate</button>
+      <button class="btn" id="randomize">🎲 Random</button>
+    </div>
+
+    <div class="row grid">
+      <div>
+        <label>Font</label>
+        <select id="fontSel">
+          <option value="Poppins:800">Poppins Heavy</option>
+          <option value="Montserrat:900">Montserrat Black</option>
+          <option value="Playfair Display:800">Playfair Display</option>
+          <option value="Great Vibes:400">Great Vibes (Script)</option>
+        </select>
+      </div>
+      <div>
+        <label>Text Size</label>
+        <input type="range" id="sizeSel" min="36" max="120" value="72"/>
+      </div>
+    </div>
+
+    <div class="row grid">
+      <div>
+        <label>Align</label>
+        <select id="alignSel">
+          <option value="center">Center</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </div>
+      <div>
+        <label>Glow</label>
+        <input type="range" id="glowSel" min="0" max="40" value="14"/>
+      </div>
+    </div>
+
+    <div class="row grid">
+      <div>
+        <label>BG Start</label>
+        <input type="color" id="bg1" value="#0b0b0b"/>
+      </div>
+      <div>
+        <label>BG End</label>
+        <input type="color" id="bg2" value="#1a1a1a"/>
+      </div>
+    </div>
+
+    <div class="row grid">
+      <div>
+        <label>Text Color</label>
+        <input type="color" id="fg" value="#e8d08a"/>
+      </div>
+      <div>
+        <label>Decor Intensity</label>
+        <input type="range" id="decor" min="0" max="100" value="60"/>
+      </div>
+    </div>
+
+    <div class="row grid">
+      <button class="btn gold" id="presetGold">Gold / Black</button>
+      <button class="btn" id="presetDiamond">Diamond Silver</button>
+    </div>
+    <div class="row grid">
+      <button class="btn" id="presetNeon">Neon Glow</button>
+      <button class="btn" id="presetNaija">Naija Green</button>
+    </div>
+    <div class="row grid">
+      <button class="btn" id="presetSunset">Sunset</button>
+      <button class="btn" id="presetMinimal">Minimal</button>
+    </div>
+
+    <div class="row grid">
+      <button class="btn" id="download">⬇️ Download PNG</button>
+      <button class="btn" id="copyText">📋 Copy Text</button>
+    </div>
+    <div class="small">Tip: Short lines (3–6 words) look best. Resolution is 1080×1920.</div>
+  </aside>
+
+  <main class="preview">
+    <canvas id="c" width="1080" height="1920"></canvas>
+  </main>
+
+<script>
+/* ========= Tiny “AI” (keyword → theme) =========
+   No network calls. Maps prompt keywords to palettes, graphics, and layout. */
+const palettes = {
+  gold:{bg1:"#0b0b0b",bg2:"#1a1a1a",fg:"#e8d08a",decor:"sparkles"},
+  diamond:{bg1:"#121418",bg2:"#2a2f38",fg:"#e7eef7",decor:"shards"},
+  neon:{bg1:"#0a0016",bg2:"#2a0050",fg:"#45ffd2",decor:"neon"},
+  naija:{bg1:"#00330f",bg2:"#006d33",fg:"#eaffea",decor:"confetti"},
+  sunset:{bg1:"#ff9966",bg2:"#ff5e62",fg:"#fff4ee",decor:"bokeh"},
+  minimal:{bg1:"#0f0f10",bg2:"#0f0f10",fg:"#eaeaea",decor:"none"}
+};
+
+function pickThemeFromPrompt(p){
+  p = (p||"").toLowerCase();
+  if(p.includes("diamond")||p.includes("silver")||p.includes("anniversary")) return "diamond";
+  if(p.includes("naija")||p.includes("nigeria")||p.includes("green")) return "naija";
+  if(p.includes("neon")||p.includes("party")||p.includes("club")) return "neon";
+  if(p.includes("sunset")||p.includes("warm")||p.includes("orange")) return "sunset";
+  if(p.includes("minimal")||p.includes("clean")) return "minimal";
+  if(p.includes("gold")||p.includes("black")||p.includes("lux")||p.includes("classy")) return "gold";
+  return "gold";
+}
+
+function pickEmojiFromPrompt(p){
+  p = (p||"").toLowerCase();
+  let list = [];
+  if(/birthday|bday|cake|party/.test(p)) list.push("🎂","🎉","✨");
+  if(/love|romance|romantic|heart/.test(p)) list.push("❤️","✨","🌹");
+  if(/faith|prayer|blessed|grace/.test(p)) list.push("🙏","✨","🕊️");
+  if(/diamond|anniversary/.test(p)) list.push("💎","✨");
+  if(/naija|nigeria|green/.test(p)) list.push("🇳🇬","✨");
+  if(/neon|club|dance/.test(p)) list.push("💃","🕺","✨");
+  if(list.length===0) list.push("✨");
+  return list.slice(0,3);
+}
+
+/* ========= Canvas Renderer ========= */
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+
+function setFont(ctx, fontSpec, px){
+  const [fam, weight="700"] = fontSpec.split(":");
+  ctx.font = `${weight} ${px}px "${fam}"`;
+}
+
+function wrap(ctx, text, maxWidth){
+  const words = (text||"").split(/\s+/);
+  const lines = [];
+  let line = "";
+  words.forEach(w=>{
+    const test = (line?line+" ":"")+w;
+    if(ctx.measureText(test).width <= maxWidth){
+      line = test;
+    }else{
+      if(line) lines.push(line);
+      line = w;
+    }
+  });
+  if(line) lines.push(line);
+  return lines;
+}
+
+function drawDecor(theme, intensity){
+  const W=cv.width, H=cv.height;
+  const n = Math.floor(intensity/4)+10;
+  if(theme.decor==="sparkles"){
+    for(let i=0;i<n;i++){
+      const x=Math.random()*W, y=Math.random()*H, r=1+Math.random()*2.4;
+      ctx.fillStyle=`rgba(230,210,140,${0.4+Math.random()*0.6})`;
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+      // star cross
+      ctx.fillRect(x-0.5,y-6,1,12); ctx.fillRect(x-6,y-0.5,12,1);
+    }
+  }else if(theme.decor==="shards"){
+    for(let i=0;i<n;i++){
+      ctx.save();
+      ctx.translate(Math.random()*W, Math.random()*H);
+      ctx.rotate(Math.random()*Math.PI);
+      const g = ctx.createLinearGradient(0,0,40,0);
+      g.addColorStop(0,"rgba(255,255,255,0.05)");
+      g.addColorStop(1,"rgba(255,255,255,0.25)");
+      ctx.fillStyle=g;
+      ctx.beginPath();
+      ctx.moveTo(0,0); ctx.lineTo(40,-6); ctx.lineTo(22,6); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }else if(theme.decor==="neon"){
+    for(let i=0;i<n;i++){
+      const x=Math.random()*W, y=Math.random()*H, r=8+Math.random()*24;
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fillStyle="rgba(69,255,210,0.08)"; ctx.fill();
+    }
+  }else if(theme.decor==="confetti"){
+    for(let i=0;i<n;i++){
+      const x=Math.random()*W, y=Math.random()*(H-300)+150;
+      const w=5+Math.random()*10, h=5+Math.random()*10;
+      const colors=["#00A651","#198754","#28a745","#e6ffe6","#b6ffce"];
+      ctx.fillStyle=colors[Math.floor(Math.random()*colors.length)];
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.random()*Math.PI);
+      ctx.fillRect(-w/2,-h/2,w,h);
+      ctx.restore();
+    }
+  }else if(theme.decor==="bokeh"){
+    for(let i=0;i<n;i++){
+      const x=Math.random()*W, y=Math.random()*H, r=20+Math.random()*60;
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fillStyle="rgba(255,255,255,0.06)"; ctx.fill();
+    }
+  }
+}
+
+function render(){
+  const text = document.getElementById("text").value.trim() || "Grateful for small wins ✨";
+  const prompt = document.getElementById("prompt").value.trim();
+  const themeName = pickThemeFromPrompt(prompt);
+  const theme = palettes[themeName];
+
+  // allow manual overrides
+  theme.bg1 = document.getElementById("bg1").value || theme.bg1;
+  theme.bg2 = document.getElementById("bg2").value || theme.bg2;
+  const fg = document.getElementById("fg").value || theme.fg;
+  const size = +document.getElementById("sizeSel").value;
+  const align = document.getElementById("alignSel").value;
+  const glow = +document.getElementById("glowSel").value;
+  const decor = +document.getElementById("decor").value;
+
+  const W=cv.width, H=cv.height;
+  // BG gradient
+  const g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0, theme.bg1);
+  g.addColorStop(1, theme.bg2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  // Frame
+  ctx.strokeStyle = themeName==="gold" ? "rgba(214,179,106,0.55)" :
+                    themeName==="diamond" ? "rgba(220,230,245,0.45)" :
+                    "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(40,40,W-80,H-80);
+
+  // Decorations
+  drawDecor(theme, decor);
+
+  // Emojis from prompt
+  const emo = pickEmojiFromPrompt(prompt);
+  ctx.font = `800 40px Poppins`;
+  ctx.fillStyle = fg;
+  ctx.textAlign = "right";
+  ctx.fillText(emo.join(" "), W-60, 90);
+
+  // Status text box
+  const [fam, weight="800"] = (document.getElementById("fontSel").value || "Poppins:800").split(":");
+  const maxWidth = W*0.78;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = fg;
+  ctx.shadowColor = fg; ctx.shadowBlur = glow;
+
+  setFont(ctx, `${fam}:${weight}`, Math.min(size,120));
+  const lines = wrap(ctx, text, maxWidth);
+  const x = align==="left" ? W*0.11 : align==="right" ? W*0.89 : W/2;
+  let y = H/2 - ((lines.length-1)*size*1.15)/2;
+  lines.forEach(line=>{
+    ctx.fillText(line, x, y);
+    y += size*1.15;
+  });
+
+  // Footer
+  ctx.shadowBlur = 0;
+  ctx.font = `700 28px Poppins`; ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.textAlign = "center";
+  ctx.fillText("Made with AI Status Creator", W/2, H-50);
+}
+
+/* ========= Controls ========= */
+function applyPreset(name){
+  const p = palettes[name];
+  document.getElementById("bg1").value = p.bg1;
+  document.getElementById("bg2").value = p.bg2;
+  document.getElementById("fg").value  = p.fg;
+  render();
+}
+
+function randomize(){
+  const presets=["gold","diamond","neon","naija","sunset","minimal"];
+  applyPreset(presets[Math.floor(Math.random()*presets.length)]);
+  const fonts=["Poppins:800","Montserrat:900","Playfair Display:800","Great Vibes:400"];
+  document.getElementById("fontSel").value = fonts[Math.floor(Math.random()*fonts.length)];
+  document.getElementById("sizeSel").value = 56 + Math.floor(Math.random()*48);
+  document.getElementById("glowSel").value = Math.floor(Math.random()*26);
+  document.getElementById("decor").value = 40 + Math.floor(Math.random()*50);
+  render();
+}
+
+function downloadPNG(){
+  const a=document.createElement("a");
+  a.href = cv.toDataURL("image/png");
+  a.download = "status.png";
+  a.click();
+}
+
+/* ========= Wire up ========= */
+["text","prompt","fontSel","sizeSel","alignSel","glowSel","bg1","bg2","fg","decor"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", render);
+});
+document.getElementById("generate").addEventListener("click", render);
+document.getElementById("randomize").addEventListener("click", randomize);
+document.getElementById("download").addEventListener("click", downloadPNG);
+document.getElementById("copyText").addEventListener("click", ()=> {
+  const t=document.getElementById("text").value.trim();
+  navigator.clipboard.writeText(t || ""); alert("Text copied!");
+});
+
+document.getElementById("presetGold").addEventListener("click", ()=>applyPreset("gold"));
+document.getElementById("presetDiamond").addEventListener("click", ()=>applyPreset("diamond"));
+document.getElementById("presetNeon").addEventListener("click", ()=>applyPreset("neon"));
+document.getElementById("presetNaija").addEventListener("click", ()=>applyPreset("naija"));
+document.getElementById("presetSunset").addEventListener("click", ()=>applyPreset("sunset"));
+document.getElementById("presetMinimal").addEventListener("click", ()=>applyPreset("minimal"));
+
+/* init */
+applyPreset("gold"); render();
+</script>
+</body>
+</html>
